@@ -39,7 +39,7 @@ A streaming pipeline that ingests weather forecast data from the [National Weath
 | Config | python-dotenv | Environment-based configuration |
 | Testing | pytest + pytest-mock | 38 unit tests |
 | CI | GitHub Actions | Lint (ruff) + test on every push |
-| Orchestration | Docker Compose, Kubernetes (Minikube) | Local multi-container setup and K8s manifests |
+| Orchestration | Docker Compose, Kubernetes (Minikube), Helm | Local multi-container setup, K8s manifests and Helm chart |
 
 ---
 
@@ -79,6 +79,8 @@ weather-streaming/
   k8s/
     namespace.yml, configmap.yml, secrets.example.yml
     kafka/ minio/ timescaledb/ schema-registry/ producer/ consumer/
+  helm/
+    weather-streaming/   # Helm chart (Chart.yaml, values.yaml, templates/)
   docs/
     architecture.png
   Dockerfile               # producer container image
@@ -137,7 +139,7 @@ PostgreSQL with TimescaleDB extension. Hypertable partitioned on `time` column. 
 - `weather_hourly_aggregates` — hourly aggregations produced by Spark
 
 ### PySpark Batch Job (`spark/weather_aggregation.py`)
-Reads raw JSON files from MinIO, computes hourly aggregations (average wind speed, max wind speed, average temperature), and writes results to `weather_hourly_aggregates` in TimescaleDB. Implements the **batch layer** of a Lambda Architecture alongside the real-time streaming layer.
+Reads raw JSON files from MinIO, computes hourly aggregations (average wind speed, max wind speed, average temperature), and writes results to `weather_hourly_aggregates` in TimescaleDB. Runs separately from the streaming ingestion path and is triggered manually.
 
 ```bash
 docker compose --profile spark run spark-job
@@ -333,6 +335,12 @@ pytest
 
 ---
 
+## Kubernetes
+
+Manifests for the core pipeline are in [`k8s/`](k8s/) and a Helm chart is in [`helm/`](helm/). Tested on Minikube. See [`k8s/README.md`](k8s/README.md) and [`helm/README.md`](helm/README.md) for deployment steps.
+
+---
+
 ## Roadmap
 
 ### Done
@@ -374,8 +382,7 @@ pytest
 - Kafka runs in KRaft mode — no Zookeeper container needed
 - Topics auto-created on producer startup via `setup/topics.py`
 - Grafana dashboard and datasource provisioned automatically — `docker compose down -v` safe
-- Weather.gov API is fre
-e, no rate limits documented, no API key required
+- Weather.gov API is free, no rate limits documented, no API key required
 - MinIO is S3-compatible — switch to AWS S3 by changing `MINIO_ENDPOINT` in `.env`
 - Schema Registry requires Kafka to be healthy before starting — a healthcheck is configured on the Kafka service
 - Confluent Schema Registry runs in KRaft combined mode for local development. In production, use Confluent Cloud or isolated KRaft mode
