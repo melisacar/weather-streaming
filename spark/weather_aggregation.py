@@ -1,6 +1,7 @@
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 import os
+import psycopg2
 
 MINIO_ENDPOINT = os.getenv("MINIO_ENDPOINT", "minio:9000")
 MINIO_ACCESS_KEY = os.getenv("MINIO_ROOT_USER", "minioadmin")
@@ -35,12 +36,27 @@ df = df.withColumn("start_time", F.to_timestamp("startTime")) \
        .withColumn("wind_speed_mph", F.col("wind_speed_mph").cast("double")) \
        .withColumn("temperature", F.col("temperature").cast("integer"))
 
+# the same forecast period is published every polling cycle; count each period once
+df = df.dropDuplicates(["startTime", "name"])
+
 aggregated = df.groupBy("hour").agg(
     F.avg("wind_speed_mph").alias("avg_wind_speed_mph"),
     F.max("wind_speed_mph").alias("max_wind_speed_mph"),
     F.avg("temperature").alias("avg_temperature"),
     F.count("*").alias("record_count"),
 )
+
+# hypertables cannot be truncated by Spark, so clear the table with DELETE first
+conn = psycopg2.connect(
+    host=TIMESCALE_HOST,
+    port=TIMESCALE_PORT,
+    user=TIMESCALE_USER,
+    password=TIMESCALE_PASSWORD,
+    dbname=TIMESCALE_DB,
+)
+with conn, conn.cursor() as cur:
+    cur.execute("DELETE FROM weather_hourly_aggregates")
+conn.close()
 
 # write to TimescaleDB
 aggregated.write \
