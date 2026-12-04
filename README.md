@@ -2,6 +2,8 @@
 
 A streaming pipeline that ingests weather forecast data from the [National Weather Service API](https://weather.gov) (polled every 5 minutes), publishes it to Apache Kafka, stores raw data in MinIO, persists structured data in TimescaleDB, and exposes full observability through Prometheus and Grafana. Built to demonstrate professional data engineering patterns including event-driven architecture, wind energy production forecasting, containerized microservices, and metrics-driven monitoring.
 
+> **About:** This is a portfolio project, not a production system. It runs locally with Docker Compose (and on Minikube) against a public weather API.
+
 ---
 
 ## Architecture
@@ -139,7 +141,7 @@ PostgreSQL with TimescaleDB extension. Hypertable partitioned on `time` column. 
 - `weather_hourly_aggregates` — hourly aggregations produced by Spark
 
 ### PySpark Batch Job (`spark/weather_aggregation.py`)
-Reads raw JSON files from MinIO, computes hourly aggregations (average wind speed, max wind speed, average temperature), and writes results to `weather_hourly_aggregates` in TimescaleDB. Runs separately from the streaming ingestion path and is triggered manually.
+Reads raw JSON files from MinIO, deduplicates forecast periods (the same period is published on every polling cycle), computes hourly aggregations (average wind speed, max wind speed, average temperature, record count), and rewrites `weather_hourly_aggregates` in TimescaleDB. Re-runs are idempotent. Runs separately from the streaming ingestion path and is triggered manually.
 
 ```bash
 docker compose --profile spark run spark-job
