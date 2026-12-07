@@ -343,6 +343,17 @@ Manifests for the core pipeline are in [`k8s/`](k8s/) and a Helm chart is in [`h
 
 ---
 
+## Known Limitations
+
+- **Small data volume:** a single location and 7-day forecasts. Kafka and Spark are more than this workload needs; they are used to demonstrate the architecture.
+- **Repeated forecasts:** the same forecast period is published on every polling cycle, so the Spark job deduplicates by `startTime` and `name`.
+- **Small files:** each Kafka message is stored as a separate JSON file in MinIO, which makes the Spark job slow as files accumulate.
+- **Not real-time:** the data is forecast data polled every 5 minutes, not live measurements.
+- **Spark write is not atomic:** the job deletes existing aggregates and then appends, so a failed write leaves the table empty until the next run.
+- **Kubernetes:** no persistent volumes; data is lost when pods are deleted. Spark, Superset and the monitoring stack run on Docker Compose only.
+
+---
+
 ## Roadmap
 
 ### Done
@@ -371,11 +382,6 @@ Manifests for the core pipeline are in [`k8s/`](k8s/) and a Helm chart is in [`h
 - [x] Anomaly detection — ML-based wind speed anomaly flagging
 - [x] Kubernetes manifests (Minikube) for the core pipeline
 - [x] Helm chart
-
-### Planned
-
-- [ ] GitHub Actions CD pipeline (build + deploy)
-- [ ] Terraform for infrastructure management
 
 ---
 
